@@ -81,11 +81,14 @@ def all_seasons() -> list[int]:
     return list(range(FIRST_PBP_SEASON, nflreadpy.get_current_season() + 1))
 
 
-def ingest(seasons: list[int], db_path: str = "gridiq.duckdb") -> None:
-    """Load every season that isn't already loaded, then rebuild the clean view.
+def ingest(db_path: str = "gridiq.duckdb", seasons: list[int] | None = None) -> None:
+    """Load every season that isn't already loaded, then rebuild the clean views.
 
     The current season is always reloaded, since it gains new weeks as it's played.
+    seasons defaults to every season; passing a short list is meant for tests.
     """
+    if seasons is None:
+        seasons = all_seasons()
     current_season = nflreadpy.get_current_season()
     con = duckdb.connect(db_path)
     try:
@@ -126,35 +129,15 @@ def ingest(seasons: list[int], db_path: str = "gridiq.duckdb") -> None:
         con.close()
 
 
-def parse_seasons(text: str) -> list[int]:
-    """'2015-2025' -> [2015, ..., 2025]; '2024' -> [2024]."""
-    try:
-        if "-" in text:
-            start_text, end_text = text.split("-", 1)
-            start, end = int(start_text), int(end_text)
-        else:
-            start = end = int(text)
-    except ValueError:
-        raise argparse.ArgumentTypeError(
-            f"invalid seasons {text!r}: use a year (2024) or a range (2015-2025)"
-        ) from None
-    if start > end:
-        raise argparse.ArgumentTypeError(f"invalid range {text!r}: start is after end")
-    if start < FIRST_PBP_SEASON:
-        raise argparse.ArgumentTypeError(
-            f"play-by-play data starts in {FIRST_PBP_SEASON}; got {start}"
-        )
-    return list(range(start, end + 1))
-
-
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Load NFL play-by-play into DuckDB")
-    parser.add_argument("--seasons", type=parse_seasons,
-                        help="e.g. 2024 or 2015-2025 (default: every season from "
-                             f"{FIRST_PBP_SEASON} through the current one)")
-    parser.add_argument("--db", default="gridiq.duckdb")
+    parser = argparse.ArgumentParser(
+        description="Load every season of NFL play-by-play "
+                    f"({FIRST_PBP_SEASON} through the current one) into DuckDB"
+    )
+    parser.add_argument("--db", default="gridiq.duckdb",
+                        help="database file to write to (default: gridiq.duckdb)")
     args = parser.parse_args()
-    ingest(args.seasons or all_seasons(), args.db)
+    ingest(args.db)
 
 
 if __name__ == "__main__":
