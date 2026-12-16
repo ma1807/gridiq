@@ -221,3 +221,15 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+
+
+# GridIQ data (too large to commit; rebuilt by ingest)
+*.duckdb
+*.duckdb.wal
+data/
+
+# OS / editor files
+.DS_Store
+.vscode/
+.idea/
